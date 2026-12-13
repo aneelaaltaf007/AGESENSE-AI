@@ -1,0 +1,23 @@
+# Data and analysis
+numpy
+pandas
+matplotlib
+plotly
+pillow
+scikit-learn
+
+# Deep learning (age and gender model)
+tensorflow
+
+# Face detection (live webcam)
+opencv-python
+mediapipe
+
+# Health ML models
+xgboost
+shap
+joblib
+
+# UI and report
+streamlit
+fpdf2
