@@ -14,13 +14,13 @@ from health_rules import (age_gap_message, age_group_tips, bmi, bmi_category,
                           daily_calories, sleep_range, water_litres)
 from report_pdf import make_pdf
 from skin_advice import color_advice, exercise_plan, skin_concerns, undertone
-from skin_analysis import skin_tone, texture_score
+from skin_extra import skin_tone, texture_score
 
 MODEL_MAE = 8.0  # replace with the MAE printed by evaluate_model.py
 TEAL, DARK = "#0FA3B1", "#0B5560"
 CP_OPTIONS = ["None / asymptomatic", "Atypical angina", "Non-anginal pain", "Typical angina"]  # dataset codes 0..3
 
-st.set_page_config(page_title="HealthLens", page_icon=":stethoscope:", layout="wide")
+st.set_page_config(page_title="HealthLens", page_icon="🩺", layout="wide")
 
 st.markdown(f"""
 <style>

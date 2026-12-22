@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Age Group</title>
+<style>
+  body{margin:0;background:#0b1220;color:#e2e8f0;font-family:system-ui,sans-serif;text-align:center;padding:16px}
+  canvas{max-width:100%;border-radius:12px;background:#000}
+  #status{margin:10px}
+</style>
+</head>
+<body>
+<h2>Live Age Group</h2>
+<div id="status">Loading face detector…</div>
+<canvas id="view" width="640" height="480"></canvas>
+<script type="module">
+import {FaceDetector, FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const MARGIN = 0.2, EVERY_MS = 350, MAX_FACES = 6;
+const view = document.getElementById("view"), ctx = view.getContext("2d");
+const status = document.getElementById("status");
+const video = document.createElement("video");
+let tracks = [], nextId = 1, busy = false, lastSent = 0;
+
+function match(boxes) {
+  const free = [...tracks];
+  tracks = boxes.map(b => {
+    const cx = b.originX + b.width / 2, cy = b.originY + b.height / 2;
+    const i = free.findIndex(t => Math.hypot(t.cx - cx, t.cy - cy) < b.width * 0.6);
+    const old = i >= 0 ? free.splice(i, 1)[0] : {id: nextId++, probs: null};
+    return {...old, box: b, cx, cy};
+  });
+}
+
+function crop(b) {
+  const m = b.width * MARGIN;
+  const x = Math.max(0, b.originX - m), y = Math.max(0, b.originY - m);
+  const w = Math.min(view.width - x, b.width + 2 * m), h = Math.min(view.height - y, b.height + 2 * m);
+  const c = document.createElement("canvas");
+  c.width = c.height = 224;
+  c.getContext("2d").drawImage(video, x, y, w, h, 0, 0, 224, 224);
+  return new Promise(done => c.toBlob(done, "image/jpeg", 0.9));
+}
+
+async function predict() {
+  busy = true;
+  const sent = tracks.slice(0, MAX_FACES);
+  try {
+    const form = new FormData();
+    for (const blob of await Promise.all(sent.map(t => crop(t.box)))) form.append("faces", blob, "f.jpg");
+    const res = await fetch("/predict", {method: "POST", body: form});
+    if (!res.ok) throw new Error("server error " + res.status);
+    const data = await res.json();
+    sent.forEach((s, i) => {
+      const t = tracks.find(t => t.id === s.id);
+      if (!t) return;
+      t.probs = t.probs ? t.probs.map((p, k) => 0.6 * p + 0.4 * data.probs[i][k]) : data.probs[i];
+      const best = t.probs.indexOf(Math.max(...t.probs));
+      t.label = `Age ${data.groups[best]}`;
+    });
+    status.textContent = `Faces: ${tracks.length}`;
+  } catch (e) {
+    status.textContent = "Prediction failed: " + e.message;
+  }
+  busy = false;
+}
+
+function loop(detector) {
+  const now = performance.now();
+  ctx.drawImage(video, 0, 0, view.width, view.height);
+  match(detector.detectForVideo(video, now).detections.map(d => d.boundingBox));
+  ctx.lineWidth = 3;
+  ctx.font = "bold 20px system-ui";
+  for (const t of tracks) {
+    const b = t.box;
+    ctx.strokeStyle = "#22c55e";
+    ctx.strokeRect(b.originX, b.originY, b.width, b.height);
+    ctx.fillStyle = "#fde047";
+    ctx.fillText(t.label || "…", b.originX, Math.max(20, b.originY - 8));
+  }
+  if (!busy && tracks.length && now - lastSent >= EVERY_MS) { lastSent = now; predict(); }
+  requestAnimationFrame(() => loop(detector));
+}
+
+try {
+  const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  const detector = await FaceDetector.createFromOptions(files, {
+    baseOptions: {modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite"},
+    runningMode: "VIDEO"
+  });
+  video.srcObject = await navigator.mediaDevices.getUserMedia({video: {width: 640, height: 480}});
+  await video.play();
+  view.width = video.videoWidth;
+  view.height = video.videoHeight;
+  status.textContent = "Camera on. Faces: 0";
+  loop(detector);
+} catch (e) {
+  status.textContent = "Could not start: " + e.message;
+}
+</script>
+</body>
+</html>
