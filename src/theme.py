@@ -3,60 +3,55 @@ import streamlit as st
 
 THEMES = {
     "Clean medical": dict(
-        bg="#F4F7FC",
+        bg="#F1F7FB",
         card="#FFFFFF",
-        border="#E2E8F0",
-        text="#172033",
+        border="#DCE7EF",
+        text="#172B4D",
         muted="#64748B",
-        accent="#2563EB",
-        dark="#1D4ED8",
+        accent="#0F8B8D",
+        dark="#087477",
         on="#FFFFFF",
-        radius=14,
-        extra="box-shadow:0 4px 18px rgba(15,23,42,.04);"
+        radius=16,
+        extra="box-shadow:0 5px 20px rgba(23,43,77,.05);"
     ),
 
-    # Premium dark glassmorphism theme
     "Glass": dict(
-        bg="radial-gradient(ellipse at top left,#202044 0%,#10162A 42%,#080D19 100%)",
-        card="rgba(20,28,49,0.90)",
-        border="rgba(139,92,246,0.25)",
-        text="#F1F5FF",
-        muted="#A0AEC8",
-        accent="#9667FF",
-        dark="#B69AFF",
+        bg="linear-gradient(135deg,#EAF4FF 0%,#E5F5F5 55%,#F0F8FF 100%)",
+        card="rgba(255,255,255,0.78)",
+        border="rgba(255,255,255,0.9)",
+        text="#172B4D",
+        muted="#64748B",
+        accent="#0F8B8D",
+        dark="#087477",
         on="#FFFFFF",
         radius=18,
-        extra=(
-            "backdrop-filter:blur(16px);"
-            "-webkit-backdrop-filter:blur(16px);"
-            "box-shadow:0 8px 28px rgba(0,0,0,.22);"
-        )
+        extra="backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 25px rgba(23,43,77,.06);"
     ),
 
     "Dark tech": dict(
-        bg="#080D1B",
-        card="#111A2D",
-        border="#26334D",
-        text="#E8EEFF",
-        muted="#9AAAC5",
-        accent="#8B5CF6",
-        dark="#A78BFA",
-        on="#FFFFFF",
+        bg="#0B1524",
+        card="#142338",
+        border="#263B52",
+        text="#E8F1F8",
+        muted="#A5B8C9",
+        accent="#2DD4BF",
+        dark="#5EEAD4",
+        on="#08201F",
         radius=16,
         extra="box-shadow:0 8px 28px rgba(0,0,0,.20);"
     ),
 
     "Soft skincare": dict(
-        bg="#FFF5F8",
+        bg="#F0F8F7",
         card="#FFFFFF",
-        border="#F4DCE6",
-        text="#3B2A3F",
-        muted="#806D86",
-        accent="#B5548A",
-        dark="#8E3B68",
+        border="#D9EBE7",
+        text="#203B3B",
+        muted="#718785",
+        accent="#0F8B8D",
+        dark="#087477",
         on="#FFFFFF",
-        radius=20,
-        extra="box-shadow:0 5px 20px rgba(142,59,104,.06);"
+        radius=18,
+        extra="box-shadow:0 5px 20px rgba(15,139,141,.06);"
     ),
 }
 
@@ -84,22 +79,10 @@ def css(name):
     return f"""
     <style>
 
-    /* ==================================
-       MAIN APPLICATION BACKGROUND
-    ================================== */
-
     .stApp {{
-        background: {t['bg']} !important;
+        background: {t['bg']};
         color: {t['text']};
     }}
-
-    .block-container {{
-        padding-top: 1.8rem;
-        padding-bottom: 2.5rem;
-        max-width: 1350px;
-    }}
-
-    /* Main text */
 
     .stApp p,
     .stApp label,
@@ -117,8 +100,6 @@ def css(name):
         color: {t['muted']};
     }}
 
-    /* Header */
-
     header[data-testid='stHeader'] {{
         background: transparent;
     }}
@@ -128,9 +109,11 @@ def css(name):
         visibility: hidden;
     }}
 
-    /* ==================================
-       AGESENSE AI BRANDING
-    ================================== */
+    .block-container {{
+        padding-top: 1.8rem;
+        padding-bottom: 2.5rem;
+        max-width: 1350px;
+    }}
 
     .brand {{
         display: flex;
@@ -143,7 +126,6 @@ def css(name):
         font-size: 30px;
         font-weight: 800;
         color: {t['dark']};
-        background: transparent;
         letter-spacing: .8px;
     }}
 
@@ -152,86 +134,8 @@ def css(name):
         color: {t['muted']};
     }}
 
-    /* ==================================
-       SIDEBAR DESIGN
-    ================================== */
-
-    section[data-testid='stSidebar'] {{
-        background: linear-gradient(
-            180deg,
-            #111A30 0%,
-            #0C1426 55%,
-            #080E1B 100%
-        ) !important;
-
-        border-right: 1px solid rgba(139,92,246,.28);
-    }}
-
-    section[data-testid='stSidebar'] > div {{
-        background: transparent !important;
-        padding-top: 1.5rem;
-    }}
-
-    div[data-testid='stSidebarContent'] {{
-        background: transparent !important;
-    }}
-
-    /* Sidebar text */
-
-    section[data-testid='stSidebar'] p,
-    section[data-testid='stSidebar'] label,
-    section[data-testid='stSidebar'] span,
-    section[data-testid='stSidebar'] h1,
-    section[data-testid='stSidebar'] h2,
-    section[data-testid='stSidebar'] h3,
-    section[data-testid='stSidebar'] summary {{
-        color: #E8EEFF !important;
-    }}
-
-    section[data-testid='stSidebar'] small {{
-        color: #A0AEC8 !important;
-    }}
-
-    /* Sidebar expanders and profile */
-
-    section[data-testid='stSidebar'] div[data-testid='stExpander'] {{
-        background: rgba(30,42,68,.75) !important;
-        border: 1px solid rgba(139,92,246,.24);
-        border-radius: 14px;
-        overflow: hidden;
-    }}
-
-    section[data-testid='stSidebar'] div[data-testid='stExpander'] summary:hover {{
-        background: rgba(139,92,246,.10);
-    }}
-
-    /* Sidebar tabs */
-
-    section[data-testid='stSidebar'] button[role='tab'] {{
-        color: #A0AEC8 !important;
-        font-weight: 600;
-    }}
-
-    section[data-testid='stSidebar'] button[role='tab'][aria-selected='true'] {{
-        color: #B69AFF !important;
-    }}
-
-    /* Sidebar buttons */
-
-    section[data-testid='stSidebar'] button {{
-        border-radius: 10px;
-    }}
-
-    section[data-testid='stSidebar'] button:hover {{
-        border-color: {t['accent']};
-    }}
-
-    /* ==================================
-       CARDS AND PANELS
-    ================================== */
-
     {cards} {{
-        background: {t['card']} !important;
+        background: {t['card']};
         border: 1px solid {t['border']};
         border-radius: {t['radius']}px;
         {t['extra']}
@@ -239,7 +143,7 @@ def css(name):
 
     div[data-testid='stMetric'] {{
         padding: 16px;
-        transition: transform .2s ease, border-color .2s ease;
+        transition: transform .2s ease;
     }}
 
     div[data-testid='stMetric']:hover {{
@@ -255,9 +159,14 @@ def css(name):
         padding: 18px;
     }}
 
-    /* ==================================
-       INPUT FIELDS AND FORMS
-    ================================== */
+    section[data-testid='stSidebar'] {{
+        background: {t['card']};
+        border-right: 1px solid {t['border']};
+    }}
+
+    section[data-testid='stSidebar'] > div {{
+        padding-top: 1.5rem;
+    }}
 
     div[data-baseweb='input'] > div,
     div[data-baseweb='select'] > div,
@@ -281,10 +190,6 @@ def css(name):
         box-shadow: 0 0 0 2px {t['accent']}22 !important;
     }}
 
-    /* ==================================
-       BUTTONS
-    ================================== */
-
     button[data-testid^='stBaseButton'] {{
         border-radius: {max(t['radius'] - 2, 8)}px;
         font-weight: 600;
@@ -303,22 +208,14 @@ def css(name):
     }}
 
     {prim} {{
-        background: linear-gradient(
-            135deg,
-            {t['accent']},
-            #536DFA
-        ) !important;
-        border: 0 !important;
+        background: {t['accent']} !important;
+        border: 1px solid {t['accent']} !important;
     }}
 
     {prim_p} {{
         color: {t['on']} !important;
         font-weight: 650;
     }}
-
-    /* ==================================
-       TABS
-    ================================== */
 
     button[role='tab'] {{
         font-size: 14px;
@@ -335,10 +232,6 @@ def css(name):
         background: {t['accent']} !important;
     }}
 
-    /* ==================================
-       EXPANDERS
-    ================================== */
-
     div[data-testid='stExpander'] {{
         overflow: hidden;
     }}
@@ -346,10 +239,6 @@ def css(name):
     div[data-testid='stExpander'] summary {{
         font-weight: 600;
     }}
-
-    /* ==================================
-       PROGRESS AND ALERTS
-    ================================== */
 
     div[data-testid='stProgress'] div[role='progressbar'] > div {{
         background: {t['accent']};
@@ -360,10 +249,6 @@ def css(name):
         border: 1px solid {t['border']};
     }}
 
-    /* ==================================
-       AI ASSISTANT CHAT
-    ================================== */
-
     div[data-testid='stChatMessage'] {{
         background: {t['card']};
         border: 1px solid {t['border']};
@@ -371,31 +256,14 @@ def css(name):
         padding: 12px;
     }}
 
-    /* ==================================
-       FILE UPLOADER
-    ================================== */
-
     section[data-testid='stFileUploaderDropzone'] {{
-        background: {t['card']};
         border: 1px dashed {t['accent']};
         border-radius: {t['radius']}px;
     }}
 
-    /* Dropdown */
-
-    div[data-baseweb='popover'] {{
-        border-radius: 12px;
-    }}
-
-    /* Images */
-
     .stImage img {{
         border-radius: {t['radius']}px;
     }}
-
-    /* ==================================
-       RESPONSIVE DESIGN
-    ================================== */
 
     @media (max-width: 768px) {{
         .block-container {{

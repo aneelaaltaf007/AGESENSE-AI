@@ -147,7 +147,7 @@ def health_block(r, tag):
                 name=name, age=age, bmi=bm, cat=bmi_category(bm),
                 cal=daily_calories(weight, height, age, gender, act)[1],
                 water=water_litres(weight), sleep=(lo, hi, sleep),
-                tips=age_group_tips(age), exercise=exercise_plan(age, bm, act))
+                tips=age_group_tips(age), exercise=exercise_plan(age, bm, act), weight=weight, height=height, gender=gender, act=act)
         except Exception as err:
             st.error(f"Health calculation failed: {err}")
     return st.session_state.get(res_key)
@@ -170,6 +170,11 @@ def render_results(shown, results, tag):
                 n[0].metric("BMI", f"{h['bmi']:.1f}", h["cat"]); n[1].metric("Calories/day", f"{h['cal']:.0f}")
                 n[2].metric("Water (L)", h["water"]); n[3].metric("Sleep goal", f"{h['sleep'][0]}-{h['sleep'][1]} h")
                 st.write("**Exercise:** " + "; ".join(map(str, h["exercise"]))); st.write("**Tips:** " + "; ".join(map(str, h["tips"])))
+                try:
+                    from dashboard_ui import render_dashboard
+                    render_dashboard(r, h, tag)
+                except Exception as err:
+                    st.warning(f"Dashboard unavailable: {err}")
                 try:
                     sec = {"Face analysis": [f"Age group {r['age']} ({r['conf']}%)", f"Gender {r['gender']} ({r['gconf']}%)"],
                            "Skin": skin_lines, "Health": [f"BMI {h['bmi']:.1f} ({h['cat']})", f"Calories {h['cal']:.0f} kcal",

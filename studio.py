@@ -36,6 +36,7 @@ def run(rel):
 from themes import apply_theme, THEMES
 from auth_simple import gate
 from sidebar_ui import render_sidebar
+from dashboard.home import render_overview
 
 _c1, _c2 = st.columns([5, 1])
 with _c2:
@@ -49,10 +50,19 @@ user = gate()
 if not user:
     st.stop()
 
+with st.sidebar:
+    st.markdown("## AGESENSE AI")
+    page = st.radio(
+        "Navigation",
+        ["Overview", "Face Analysis", "AI Assistant"],
+        key="main_navigation"
+    )
+
 render_sidebar(user)
 
-tab_live, tab_ai = st.tabs(["Live Multi-Face and HealthLens", "AI Assistant"])
-with tab_live:
+if page == "Overview":
+    render_overview(user)
+elif page == "Face Analysis":
     run("src/pages/1_Live_Multi_Face.py")
-with tab_ai:
+elif page == "AI Assistant":
     run("src/pages/2_AI_Assistant.py")

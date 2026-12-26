@@ -13,3 +13,8 @@ user_data.json
 *.sqlite
 *.sqlite3
 dataset/
+
+# Large dataset and archive files
+/AGESENSE_AI_Colab.zip
+/archive/UTKFace.zip
+/archive/age_project.zip
