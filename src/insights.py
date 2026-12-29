@@ -1,6 +1,7 @@
 """Skin insights, care plan and AI assistant for FaceInsight AI."""
-import os
 import re
+
+from runtime_config import get_setting
 
 SEV_COLOR = {"Mild": "#F59E0B", "Moderate": "#F97316", "High": "#EF4444"}
 SEV_ORDER = {"High": 0, "Moderate": 1, "Mild": 2}
@@ -138,7 +139,7 @@ NO_SKIN = ("Skin analysis is not available for this photo (it is turned off, or 
 
 
 def ai_mode():
-    return "Claude" if os.environ.get("ANTHROPIC_API_KEY") else "Offline"
+    return "Claude" if get_setting("ANTHROPIC_API_KEY") else "Offline"
 
 
 def context_text(p):
@@ -170,14 +171,14 @@ def _clean_history(history):
 
 
 def claude_answer(history, p):
-    key = os.environ.get("ANTHROPIC_API_KEY")
+    key = get_setting("ANTHROPIC_API_KEY")
     if not key:
         return None
     try:
         import anthropic
         client = anthropic.Anthropic(api_key=key)
         resp = client.messages.create(
-            model=os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
+            model=get_setting("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
             max_tokens=700,
             system=SYSTEM + "\n\nANALYSIS RESULTS:\n" + context_text(p),
             messages=_clean_history(history),

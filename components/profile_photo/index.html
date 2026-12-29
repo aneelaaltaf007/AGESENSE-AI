@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px sans-serif; color: #16263D; }
+    .wrap { display: flex; align-items: center; gap: 16px; }
+    .avatar { width: 104px; height: 104px; flex: 0 0 104px; overflow: hidden; border-radius: 50%;
+      display: grid; place-items: center; background: #E3F3F1; color: #0A6F77; font-size: 30px; font-weight: 700; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .actions { display: flex; flex-direction: column; gap: 8px; }
+    button { min-height: 36px; border: 1px solid #0E8C92; border-radius: 8px; padding: 0 12px;
+      background: #0E8C92; color: white; cursor: pointer; font-size: 14px; }
+    button.secondary { background: white; color: #0E8C92; }
+    button:disabled { opacity: .5; cursor: default; }
+    .status { min-height: 18px; margin-top: 6px; color: #526176; font-size: 12px; }
+    input { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="avatar" id="avatar"></div>
+    <div>
+      <div class="actions">
+        <button id="upload" type="button">Upload photo</button>
+        <button id="remove" class="secondary" type="button">Remove photo</button>
+      </div>
+      <div class="status" id="status" role="status"></div>
+    </div>
+  </div>
+  <input id="file" type="file" accept="image/jpeg,image/png">
+  <script>
+    const avatar = document.getElementById("avatar");
+    const fileInput = document.getElementById("file");
+    const statusText = document.getElementById("status");
+    const removeButton = document.getElementById("remove");
+    let storageKey = "";
+    let initials = "";
+
+    function send(type, values) {
+      window.parent.postMessage(Object.assign({
+        isStreamlitMessage: true,
+        type: type
+      }, values || {}), "*");
+    }
+
+    function refresh() {
+      let photo = null;
+      try {
+        photo = localStorage.getItem(storageKey);
+      } catch (error) {
+        statusText.textContent = "Browser storage is unavailable.";
+      }
+      avatar.replaceChildren();
+      if (photo) {
+        const image = document.createElement("img");
+        image.src = photo;
+        image.alt = "Profile photo";
+        avatar.appendChild(image);
+        removeButton.disabled = false;
+      } else {
+        avatar.textContent = initials;
+        removeButton.disabled = true;
+      }
+    }
+
+    function saveImage(file) {
+      const image = new Image();
+      image.onload = function() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 256;
+        const scale = Math.max(256 / image.naturalWidth, 256 / image.naturalHeight);
+        const width = 256 / scale;
+        const height = 256 / scale;
+        const left = (image.naturalWidth - width) / 2;
+        const top = (image.naturalHeight - height) / 2;
+        canvas.getContext("2d").drawImage(image, left, top, width, height, 0, 0, 256, 256);
+        try {
+          localStorage.setItem(storageKey, canvas.toDataURL("image/jpeg", 0.88));
+          statusText.textContent = "Photo saved in this browser.";
+          refresh();
+          send("streamlit:setComponentValue", { value: "saved" });
+        } catch (error) {
+          statusText.textContent = "Could not save this photo in browser storage.";
+        }
+        URL.revokeObjectURL(image.src);
+      };
+      image.onerror = function() {
+        statusText.textContent = "Could not read that image.";
+        URL.revokeObjectURL(image.src);
+      };
+      image.src = URL.createObjectURL(file);
+    }
+
+    document.getElementById("upload").addEventListener("click", function() {
+      fileInput.click();
+    });
+    document.getElementById("remove").addEventListener("click", function() {
+      try {
+        localStorage.removeItem(storageKey);
+        statusText.textContent = "Photo removed.";
+        refresh();
+        send("streamlit:setComponentValue", { value: "removed" });
+      } catch (error) {
+        statusText.textContent = "Could not remove the saved photo.";
+      }
+    });
+    fileInput.addEventListener("change", function() {
+      const file = fileInput.files && fileInput.files[0];
+      if (file) saveImage(file);
+      fileInput.value = "";
+    });
+
+    window.addEventListener("message", function(event) {
+      if (!event.data || event.data.type !== "streamlit:render") return;
+      const args = event.data.args || {};
+      storageKey = "agesense_profile_photo_" + encodeURIComponent(args.username || "");
+      initials = args.initials || "?";
+      refresh();
+      send("streamlit:setFrameHeight", { height: 132 });
+    });
+
+    send("streamlit:componentReady", { apiVersion: 1 });
+  </script>
+</body>
+</html>

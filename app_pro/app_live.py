@@ -21,7 +21,7 @@ class AgeEngine:
         self.detector = cv2.FaceDetectorYN.create(path, "", (320, 320), 0.8)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.proc = AutoImageProcessor.from_pretrained(MODEL)
-        self.model = AutoModelForImageClassification.from_pretrained(MODEL).to(self.device).eval()
+        self.model = AutoModelForImageClassification.from_pretrained(MODEL, use_safetensors=True).to(self.device).eval()
         self.labels = [self.model.config.id2label[i] for i in range(len(self.model.config.id2label))]
 
     def detect(self, frame):

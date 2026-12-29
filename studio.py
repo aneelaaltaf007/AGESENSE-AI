@@ -1,6 +1,6 @@
 import os
 import logging
-os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ.setdefault("HF_HUB_OFFLINE", "0")
 os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
 logging.getLogger("asyncio").setLevel(logging.CRITICAL)
@@ -33,36 +33,91 @@ def run(rel):
     finally:
         st.set_page_config, st.stop = real_cfg, real_stop
 
-from themes import apply_theme, THEMES
+from themes import apply_theme
 from auth_simple import gate
 from sidebar_ui import render_sidebar
 from dashboard.home import render_overview
+from chat_widget import render_floating_chat
 
-_c1, _c2 = st.columns([5, 1])
-with _c2:
-    _theme = st.selectbox("Design", list(THEMES), key="ui_theme", label_visibility="collapsed")
-apply_theme(_theme)
-with _c1:
-    st.markdown('<div class="brand"><b>AGESENSE AI</b><span>Face, skin and health analysis</span></div>',
-                unsafe_allow_html=True)
+def _set_page(page_name):
+    st.session_state["main_navigation"] = page_name
+
+apply_theme("Clean medical")
 
 user = gate()
 if not user:
     st.stop()
 
 with st.sidebar:
-    st.markdown("## AGESENSE AI")
-    page = st.radio(
-        "Navigation",
-        ["Overview", "Face Analysis", "AI Assistant"],
-        key="main_navigation"
+    st.markdown("## :material/face_retouching_natural: AGESENSE AI")
+    if "main_navigation" not in st.session_state:
+        st.session_state["main_navigation"] = "Overview"
+    page = st.session_state["main_navigation"]
+    st.button(
+        ":material/dashboard: Overview",
+        key="nav_overview",
+        type="primary" if page == "Overview" else "secondary",
+        on_click=_set_page,
+        args=("Overview",),
+        use_container_width=True,
+    )
+    st.button(
+        ":material/face: Face Analysis",
+        key="nav_face",
+        type="primary" if page == "Face Analysis" else "secondary",
+        on_click=_set_page,
+        args=("Face Analysis",),
+        use_container_width=True,
+    )
+    st.button(
+        ":material/monitoring: Analytics",
+        key="nav_analytics",
+        type="primary" if page == "Analytics" else "secondary",
+        on_click=_set_page,
+        args=("Analytics",),
+        use_container_width=True,
+    )
+    st.button(
+        ":material/chat: AI Assistant",
+        key="nav_chat",
+        type="primary" if page == "AI Assistant" else "secondary",
+        on_click=_set_page,
+        args=("AI Assistant",),
+        use_container_width=True,
+    )
+    st.button(
+        ":material/history: Scan History",
+        key="nav_history",
+        type="primary" if page == "Scan History" else "secondary",
+        on_click=_set_page,
+        args=("Scan History",),
+        use_container_width=True,
+    )
+    st.button(
+        ":material/person: Profile",
+        key="nav_profile",
+        type="primary" if page == "Profile" else "secondary",
+        on_click=_set_page,
+        args=("Profile",),
+        use_container_width=True,
     )
 
 render_sidebar(user)
 
 if page == "Overview":
     render_overview(user)
+elif page == "Analytics":
+    from dashboard.analytics import render_analytics
+    render_analytics(user)
+elif page == "Scan History":
+    from sidebar_ui import render_history
+    render_history(user)
 elif page == "Face Analysis":
     run("src/pages/1_Live_Multi_Face.py")
 elif page == "AI Assistant":
     run("src/pages/2_AI_Assistant.py")
+elif page == "Profile":
+    from auth_simple import profile_page
+    profile_page(user)
+
+render_floating_chat()

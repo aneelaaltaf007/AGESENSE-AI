@@ -3,6 +3,8 @@ from collections import Counter
 from pathlib import Path
 import av, cv2, numpy as np, streamlit as st
 from streamlit_webrtc import webrtc_streamer, VideoProcessorBase
+from runtime_config import get_setting
+import history_store as hs
 
 HERE = Path(__file__).resolve()
 sys.path.append(str(HERE.parents[2] / "app_pro")); sys.path.append(str(HERE.parents[1]))
@@ -28,6 +30,29 @@ class _Lazy:
     def __getattr__(self, name):
         return getattr(get_engine(), name)
 engine = _Lazy()
+
+
+def _rtc_configuration():
+    ice_servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    turn_urls = [
+        url.strip()
+        for url in get_setting("WEBRTC_TURN_URLS").split(",")
+        if url.strip()
+    ]
+    if turn_urls:
+        username = get_setting("WEBRTC_TURN_USERNAME")
+        credential = get_setting("WEBRTC_TURN_CREDENTIAL")
+        if username and credential:
+            ice_servers.append(
+                {"urls": turn_urls, "username": username, "credential": credential}
+            )
+        else:
+            st.warning(
+                "TURN URLs are set, but both WEBRTC_TURN_USERNAME and "
+                "WEBRTC_TURN_CREDENTIAL are required."
+            )
+    return {"iceServers": ice_servers}
+
 
 def age_mid(label):
     n = [int(x) for x in re.findall(r"\d+", label)]
@@ -84,10 +109,9 @@ def swatch_row(title, items):
         else:
             name, col = str(item), "#cccccc"
         col = col if isinstance(col, str) and col.startswith("#") else "#cccccc"
-        out += ('<span style="display:inline-block;margin:0 10px 8px 0;text-align:center;font-size:12px">'
-                f'<span style="display:block;width:46px;height:46px;border-radius:50%;background:{col};'
-                f'border:1px solid rgba(0,0,0,.15)"></span>{_h.escape(name)}</span>')
-    st.markdown(out, unsafe_allow_html=True)
+        out += (f'<div class="swatch-item"><span class="swatch-sample" style="background:{col}"></span>'
+                f'{_h.escape(name)}</div>')
+    st.markdown(f'<div class="swatch-list">{out}</div>', unsafe_allow_html=True)
 
 UNDERTONE_TIPS = {
     "warm": "Warm undertone: gold jewellery, earthy and warm shades, olive, coral and cream usually suit you.",
@@ -114,6 +138,7 @@ def render_skin(face):
                         f'vertical-align:middle;margin-right:8px"></span>**{tone["category"]}** (ITA {tone["ita"]:.0f}°)', unsafe_allow_html=True)
             st.caption(tone["advice"]); lines.append(f"Skin tone: {tone['category']}")
         st.write(f"Undertone: **{under}**"); st.caption(note)
+        st.markdown("**Colours**")
         swatch_row("Colours that suit you", palette["best"])
         st.caption(UNDERTONE_TIPS.get(str(under).lower(), ""))
         swatch_row("Colours to avoid near your face", palette["avoid"])
@@ -130,13 +155,14 @@ def health_block(r, tag):
     except Exception:
         P = {}
     with st.form(k):
-        c = st.columns(6)
+        c = st.columns(3)
         name = c[0].text_input("Name", f"Person {r['id']}")
         gender = c[1].selectbox("Gender", ["Male", "Female"], index=1 if r["gender"] == "Female" else 0)
         age = c[2].number_input("Age", 1, 100, age_mid(r["age"]))
-        weight = c[3].number_input("Weight (kg)", 20.0, 250.0, 65.0)
-        height = c[4].number_input("Height (cm)", 100.0, 230.0, 170.0)
-        act = c[5].selectbox("Activity", ACTIVITY, index=1)
+        c = st.columns(3)
+        weight = c[0].number_input("Weight (kg)", 20.0, 250.0, 65.0)
+        height = c[1].number_input("Height (cm)", 100.0, 230.0, 170.0)
+        act = c[2].selectbox("Activity", ACTIVITY, index=1)
         sleep = st.slider("Hours you sleep", 3.0, 12.0, 7.0, 0.5)
         go = st.form_submit_button("Analyse health")
     if go:
@@ -153,35 +179,65 @@ def health_block(r, tag):
     return st.session_state.get(res_key)
 
 def render_results(shown, results, tag):
-    if shown is not None: st.image(cv2.cvtColor(shown, cv2.COLOR_BGR2RGB), width="stretch")
+    if shown is not None:
+        st.markdown('<span class="agesense-result-marker"></span>', unsafe_allow_html=True)
+        st.image(cv2.cvtColor(shown, cv2.COLOR_BGR2RGB), width=560)
     if not results:
-        st.warning("No face found. Use better light and face the camera."); return
-    if st.session_state.get("gerr"): st.warning(f"Gender model problem: {st.session_state['gerr']}")
+        st.warning("No face found. Use better light and face the camera.")
+        return
+    history_key = f"_history_saved_{tag}"
+    if st.session_state.get(history_key) is not results:
+        hs.record_scan(st.session_state.get("user"), tag, shown, results)
+        st.session_state[history_key] = results
+    if st.session_state.get("gerr"):
+        st.warning(f"Gender model problem: {st.session_state['gerr']}")
     for r in results:
-        with st.expander(f"Person {r['id']}: age {r['age']}, {r['gender']} ({r['gconf']}%)", expanded=len(results) == 1):
+        with st.expander(f"Person {r['id']}: age {r['age']}, {r['gender']} ({r['gconf']}%)",
+                         expanded=len(results) == 1):
+            st.markdown("#### Age & gender")
             m = st.columns(4)
-            m[0].metric("Age group", r["age"]); m[1].metric("Age confidence", f"{r['conf']}%")
-            m[2].metric("Gender", r["gender"]); m[3].metric("Gender confidence", f"{r['gconf']}%")
-            if r["conf"] < 40: st.info(f"The model is unsure. Second guess: {r['alt']}.")
-            st.markdown("#### Skin"); skin_lines = render_skin(r["face"])
-            st.markdown("#### Health"); h = health_block(r, tag)
+            m[0].metric("Age group", r["age"])
+            m[1].metric("Age confidence", f"{r['conf']}%")
+            m[2].metric("Gender", r["gender"])
+            m[3].metric("Gender confidence", f"{r['gconf']}%")
+            if r["conf"] < 40:
+                st.info(f"The model is unsure. Second guess: {r['alt']}.")
+            st.markdown("#### Skin")
+            skin_lines = render_skin(r["face"])
+            st.markdown("#### Health")
+            h = health_block(r, tag)
             if h:
                 n = st.columns(4)
-                n[0].metric("BMI", f"{h['bmi']:.1f}", h["cat"]); n[1].metric("Calories/day", f"{h['cal']:.0f}")
-                n[2].metric("Water (L)", h["water"]); n[3].metric("Sleep goal", f"{h['sleep'][0]}-{h['sleep'][1]} h")
-                st.write("**Exercise:** " + "; ".join(map(str, h["exercise"]))); st.write("**Tips:** " + "; ".join(map(str, h["tips"])))
+                n[0].metric("BMI", f"{h['bmi']:.1f}", h["cat"])
+                n[1].metric("Calories/day", f"{h['cal']:.0f}")
+                n[2].metric("Water (L)", h["water"])
+                n[3].metric("Sleep goal", f"{h['sleep'][0]}-{h['sleep'][1]} h")
+                st.write("**Exercise:** " + "; ".join(map(str, h["exercise"])))
+                st.write("**Tips:** " + "; ".join(map(str, h["tips"])))
                 try:
                     from dashboard_ui import render_dashboard
                     render_dashboard(r, h, tag)
                 except Exception as err:
                     st.warning(f"Dashboard unavailable: {err}")
                 try:
-                    sec = {"Face analysis": [f"Age group {r['age']} ({r['conf']}%)", f"Gender {r['gender']} ({r['gconf']}%)"],
-                           "Skin": skin_lines, "Health": [f"BMI {h['bmi']:.1f} ({h['cat']})", f"Calories {h['cal']:.0f} kcal",
-                           f"Water {h['water']} L/day", f"Sleep goal {h['sleep'][0]}-{h['sleep'][1]} h"],
-                           "Exercise plan": h["exercise"], "Tips": h["tips"]}
-                    st.download_button("Download PDF report", make_pdf({"name": h["name"], "sections": sec}),
-                                       file_name=f"report_person_{r['id']}.pdf", mime="application/pdf", key=f"{tag}_pdf{r['id']}")
+                    sec = {
+                        "Face analysis": [f"Age group {r['age']} ({r['conf']}%)",
+                                          f"Gender {r['gender']} ({r['gconf']}%)"],
+                        "Skin": skin_lines,
+                        "Health": [f"BMI {h['bmi']:.1f} ({h['cat']})",
+                                   f"Calories {h['cal']:.0f} kcal",
+                                   f"Water {h['water']} L/day",
+                                   f"Sleep goal {h['sleep'][0]}-{h['sleep'][1]} h"],
+                        "Exercise plan": h["exercise"],
+                        "Tips": h["tips"],
+                    }
+                    st.download_button(
+                        "Download PDF report",
+                        make_pdf({"name": h["name"], "sections": sec}),
+                        file_name=f"report_person_{r['id']}.pdf",
+                        mime="application/pdf",
+                        key=f"{tag}_pdf{r['id']}",
+                    )
                 except Exception as err:
                     st.warning(f"PDF failed: {err}")
 
@@ -286,7 +342,13 @@ with t_live:
     left, right = st.columns([3, 2])
     with left:
         ctx = webrtc_streamer(key="age", video_processor_factory=Processor,
-                              media_stream_constraints={"video": True, "audio": False}, async_processing=True)
+                              rtc_configuration=_rtc_configuration(),
+                              media_stream_constraints={
+                                  "video": {"zoom": {"ideal": 1}},
+                                  "audio": False,
+                              }, async_processing=True,
+                              video_html_attrs={"autoPlay": True, "controls": False, "muted": True},
+                              translations={"select_device": "Change camera"})
     with right:
         count, people, chart = st.empty(), st.empty(), st.empty()
     if st.button("Capture photo and analyse", type="primary"):
@@ -307,5 +369,9 @@ with t_live:
                 for f in faces:
                     st.write(f"**Person {f['id']}**: {f['age']} years, {f['gender']} ({f['gconf']}%)")
                     st.progress(f["confidence"], text=f"Age confidence {f['confidence']}%")
-            c = Counter(seen.values()); chart.bar_chart({l: c.get(l, 0) for l in engine.labels})
+            c = Counter(seen.values())
+            chart.bar_chart(
+                {label: c.get(label, 0) for label in sorted(engine.labels, key=age_mid)},
+                color="#0F766E",
+            )
         time.sleep(0.5)

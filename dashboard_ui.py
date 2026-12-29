@@ -10,8 +10,8 @@ def _t():
 
 def _style(fig, height):
     t = _t()
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), paper_bgcolor="rgba(0,0,0,0)",
-                      plot_bgcolor="rgba(0,0,0,0)", font=dict(color=t["text"]), title_font=dict(size=14))
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), paper_bgcolor="#FFFFFF",
+                      plot_bgcolor="#FFFFFF", font=dict(color="#1F2A2E"), title_font=dict(size=14, color="#1F2A2E"))
     return fig
 
 def _bars(items):
@@ -20,8 +20,8 @@ def _bars(items):
     for label, pct, text in items:
         out += (f'<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:13px">'
                 f'<span>{html.escape(str(label))}</span><span style="color:{t["muted"]}">{html.escape(str(text))}</span></div>'
-                f'<div style="height:8px;border-radius:6px;background:{t["border"]}">'
-                f'<div style="width:{max(3, min(100, pct)):.0f}%;height:8px;border-radius:6px;background:{t["accent"]}"></div></div></div>')
+                f'<div style="height:8px;border-radius:6px;background:#DCE7E4">'
+                f'<div style="width:{max(0, min(100, pct)):.0f}%;height:8px;border-radius:6px;background:{t["accent"]}"></div></div></div>')
     st.markdown(out, unsafe_allow_html=True)
 
 def _safe(fn, *args):
@@ -43,7 +43,7 @@ def panel_nutrition(r, h, key):
     parts = [("Carbs", 0.5, 4), ("Protein", 0.2, 4), ("Fat", 0.3, 9)]
     fig = go.Figure(go.Pie(labels=[p[0] for p in parts], values=[p[1] * cal for p in parts], hole=0.64, sort=False,
                            marker=dict(colors=[t["accent"], "#F4A261", "#8AB17D"]), textinfo="label+percent",
-                           textfont=dict(color="#FFFFFF" if t["on"] != "#FFFFFF" else t["text"], size=11)))
+                           textfont=dict(color="#1F2A2E", size=11)))
     fig.update_layout(showlegend=False, title="Daily nutrition plan", annotations=[
         dict(text=f"<b>{cal:.0f}</b><br>kcal", x=0.5, y=0.5, showarrow=False, font=dict(size=15, color=t["text"]))])
     st.plotly_chart(_style(fig, 260), width="stretch", key=key + "_nut")

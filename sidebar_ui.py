@@ -1,87 +1,137 @@
+import html
+import re
 import time
+
 import streamlit as st
+
 import history_store as hs
-from auth_simple import profile_page
+
 
 def _toggle(user, sid, key):
     hs.toggle(user, sid, key)
 
-def _ask_delete(sid):
-    st.session_state["confirm_del"] = sid
 
-def _cancel():
-    st.session_state.pop("confirm_del", None)
-    st.session_state.pop("confirm_empty", None)
-
-def _delete(user, sid):
+def _delete(user, sid, confirm_key):
     hs.delete(user, sid)
-    st.session_state.pop("confirm_del", None)
+    st.session_state.pop(confirm_key, None)
 
-def _empty(user):
-    hs.clear_archived(user)
-    st.session_state.pop("confirm_empty", None)
 
-def _card(user, it, where):
-    k = f"{where}_{it['id']}"
-    with st.container(border=True):
-        c1, c2 = st.columns([1, 2])
-        if it.get("thumb") and (hs.THUMBS / it["thumb"]).exists():
-            c1.image(str(hs.THUMBS / it["thumb"]))
-        pin = "[Pinned] " if it["pinned"] else ""
-        c2.markdown(f"**{pin}{hs.SOURCES.get(it['source'], it['source'])}**")
-        c2.caption(time.strftime("%d %b %Y, %H:%M", time.localtime(it["ts"])) + f" - {len(it['people'])} face(s)")
-        for p in it["people"][:4]:
-            st.caption(f"Person {p['id']}: {p['age']}, {p['gender']} ({p['gconf']}%)")
-        if len(it["people"]) > 4:
-            st.caption(f"+ {len(it['people']) - 4} more")
-        b = st.columns(3)
-        if it["archived"]:
-            b[0].button("Restore", key=f"re_{k}", on_click=_toggle, args=(user, it["id"], "archived"), use_container_width=True)
+def render_scan_row(user, item, key):
+    scan_id = item["id"]
+    with st.container(border=True, key=f"scanrow_{key}_{scan_id}"):
+        image_col, content_col, pin_col, menu_col = st.columns([0.75, 4.8, 0.55, 0.55], vertical_alignment="center")
+        thumb = item.get("thumb")
+        thumb_path = hs.THUMBS / thumb if thumb else None
+        if thumb_path and thumb_path.is_file():
+            image_col.image(str(thumb_path), width=56)
         else:
-            b[0].button("Unpin" if it["pinned"] else "Pin", key=f"pin_{k}", on_click=_toggle,
-                        args=(user, it["id"], "pinned"), use_container_width=True)
-            b[1].button("Archive", key=f"ar_{k}", on_click=_toggle, args=(user, it["id"], "archived"), use_container_width=True)
-        b[2].button("Delete", key=f"del_{k}", on_click=_ask_delete, args=(it["id"],), use_container_width=True)
-        if st.session_state.get("confirm_del") == it["id"]:
-            st.warning("Delete this scan for good?")
-            d = st.columns(2)
-            d[0].button("Yes, delete", key=f"yes_{k}", on_click=_delete, args=(user, it["id"]))
-            d[1].button("Cancel", key=f"no_{k}", on_click=_cancel)
+            image_col.markdown(":material/face:")
+
+        people = item.get("people", [])
+        if people:
+            age_groups = []
+            for person in people:
+                age = html.escape(str(person.get("age", "Unknown")))
+                age_groups.append(f"<b>{age}</b> <span class='life-stage'>{_life_stage(person.get('age'))}</span>")
+            content_col.markdown(" · ".join(age_groups), unsafe_allow_html=True)
+        else:
+            content_col.markdown("**Age group unavailable**")
+        try:
+            stamp = time.strftime("%d %b %Y · %I:%M %p", time.localtime(float(item["ts"])))
+        except (KeyError, TypeError, ValueError, OSError):
+            stamp = "Time unavailable"
+        content_col.caption(f"{len(people)} face(s) · {stamp}")
+
+        pin_col.button(
+            ":material/push_pin:",
+            key=f"pin_{key}_{scan_id}",
+            help="Unpin scan" if item.get("pinned") else "Pin scan",
+            type="primary" if item.get("pinned") else "secondary",
+            disabled=item.get("archived", False),
+            on_click=_toggle,
+            args=(user, scan_id, "pinned"),
+            use_container_width=True,
+        )
+        with menu_col.popover(":material/more_vert:", help="Scan actions", use_container_width=True):
+            if item.get("archived"):
+                st.button(
+                    "Restore",
+                    key=f"restore_{key}_{scan_id}",
+                    on_click=_toggle,
+                    args=(user, scan_id, "archived"),
+                    use_container_width=True,
+                )
+            else:
+                st.button(
+                    "Archive",
+                    key=f"archive_{key}_{scan_id}",
+                    on_click=_toggle,
+                    args=(user, scan_id, "archived"),
+                    use_container_width=True,
+                )
+            confirm_key = f"confirm_del_{scan_id}"
+            if st.session_state.get(confirm_key):
+                st.warning("Delete this scan permanently?")
+                confirm_col, cancel_col = st.columns(2)
+                confirm_col.button(
+                    "Delete",
+                    key=f"delete_yes_{key}_{scan_id}",
+                    on_click=_delete,
+                    args=(user, scan_id, confirm_key),
+                )
+                cancel_col.button(
+                    "Cancel",
+                    key=f"delete_no_{key}_{scan_id}",
+                    on_click=lambda: st.session_state.pop(confirm_key, None),
+                )
+            else:
+                st.button(
+                    "Delete",
+                    key=f"delete_ask_{key}_{scan_id}",
+                    on_click=lambda: st.session_state.update({confirm_key: True}),
+                    use_container_width=True,
+                )
+
+
+def _life_stage(age):
+    digits = re.search(r"\d+", str(age))
+    if not digits:
+        return "Stage unavailable"
+    years = int(digits.group())
+    if years < 3:
+        return "Infant"
+    if years < 13:
+        return "Child"
+    if years < 20:
+        return "Teen"
+    if years < 60:
+        return "Adult"
+    return "Older adult"
+
+
+def render_history(user):
+    st.title("Scan History")
+    items = hs.load(user)
+    recent = [item for item in items if not item.get("archived", False)]
+    pinned = [item for item in recent if item.get("pinned", False)]
+    archived = [item for item in items if item.get("archived", False)]
+    recent_tab, pinned_tab, archive_tab = st.tabs(["Recent", "Pinned", "Archive"])
+    for tab, scans, label in (
+        (recent_tab, recent, "recent"),
+        (pinned_tab, pinned, "pinned"),
+        (archive_tab, archived, "archive"),
+    ):
+        with tab:
+            if not scans:
+                st.info({
+                    "recent": "No scans yet. Your saved scans will appear here.",
+                    "pinned": "Nothing pinned yet.",
+                    "archive": "No archived scans.",
+                }[label])
+            for item in scans:
+                render_scan_row(user, item, label)
+
 
 def render_sidebar(user):
     with st.sidebar:
-        st.markdown(f"### {user}")
-        with st.expander("My profile"):
-            profile_page(user)
-        st.markdown("#### History")
-        items = hs.load(user)
-        pinned = [i for i in items if i["pinned"] and not i["archived"]]
-        recent = [i for i in items if not i["archived"]]
-        archived = [i for i in items if i["archived"]]
-        t_pin, t_all, t_arc = st.tabs(["Pinned", "Recent", "Archive"])
-        with t_pin:
-            if not pinned:
-                st.caption("Nothing pinned. Press Pin on a scan to keep it here.")
-            for it in pinned:
-                _card(user, it, "p")
-        with t_all:
-            if not recent:
-                st.caption("No scans yet. Analyse a photo and it appears here.")
-            for it in recent[:30]:
-                _card(user, it, "r")
-            if len(recent) > 30:
-                st.caption(f"Showing the newest 30 of {len(recent)}.")
-        with t_arc:
-            if not archived:
-                st.caption("Archived scans appear here.")
-            for it in archived:
-                _card(user, it, "a")
-            if archived:
-                if st.session_state.get("confirm_empty"):
-                    st.warning("Delete all archived scans for good?")
-                    e = st.columns(2)
-                    e[0].button("Yes, empty", key="yes_empty", on_click=_empty, args=(user,))
-                    e[1].button("Cancel", key="no_empty", on_click=_cancel)
-                else:
-                    st.button("Empty archive", key="ask_empty",
-                              on_click=lambda: st.session_state.update(confirm_empty=True))
+        st.caption(f"Signed in as {user}")

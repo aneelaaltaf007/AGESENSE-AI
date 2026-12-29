@@ -2,6 +2,8 @@
 *.py[cod]
 *.pyo
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 env/
@@ -12,6 +14,10 @@ user_data.json
 *.db
 *.sqlite
 *.sqlite3
+*.sqlite3-*
+data/agesense_users.json
+data/history_*.json
+data/thumbs/
 dataset/
 
 # Large dataset and archive files

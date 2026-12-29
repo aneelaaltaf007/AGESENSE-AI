@@ -1,8 +1,8 @@
-import json, time, uuid
+import json, os, time, uuid
 from pathlib import Path
 import cv2
 
-DATA = Path(__file__).resolve().parent / "data"
+DATA = Path(os.environ.get("AGESENSE_DATA_DIR", Path(__file__).resolve().parent / "data"))
 THUMBS = DATA / "thumbs"
 SOURCES = {"cam": "Camera photo", "photo": "Uploaded photo", "live": "Live capture", "video": "Video"}
 MAX_ITEMS = 200
@@ -17,7 +17,7 @@ def load(user):
         return []
 
 def _save(user, items):
-    DATA.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
     _file(user).write_text(json.dumps(items, indent=1), encoding="utf-8")
 
 def _drop_thumb(item):
